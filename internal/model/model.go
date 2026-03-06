@@ -49,6 +49,7 @@ type Model struct {
 	// original slides, it will be displayed on a slide and reset on page change
 	VirtualText string
 	Search      navigation.Search
+	Overview    navigation.Overview
 }
 
 type fileWatchMsg struct{}
@@ -143,7 +144,34 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 
+		if m.Overview.Active {
+			switch keyPress {
+			case "j", "down":
+				m.Overview.MoveDown(len(m.Slides))
+			case "k", "up":
+				m.Overview.MoveUp()
+			case "g":
+				if m.buffer == "g" {
+					m.Overview.GoToFirst()
+					m.buffer = ""
+				} else {
+					m.buffer = "g"
+				}
+			case "G":
+				m.Overview.GoToLast(len(m.Slides))
+			case "enter":
+				m.SetPage(m.Overview.Cursor)
+				m.Overview.Done()
+			case "t", "q", "esc", "ctrl+c":
+				m.Overview.Done()
+			}
+			return m, nil
+		}
+
 		switch keyPress {
+		case "t":
+			m.Overview.Begin(m.Page)
+			return m, nil
 		case "/":
 			// Begin search
 			m.Search.Begin()
@@ -204,14 +232,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // View renders the current slide in the presentation and the status bar which
 // contains the author, date, and pagination information.
 func (m Model) View() string {
-	r, _ := glamour.NewTermRenderer(m.Theme, glamour.WithWordWrap(m.viewport.Width))
-	slide := m.Slides[m.Page]
-	slide = code.HideComments(slide)
-	slide, err := r.Render(slide)
-	slide = strings.ReplaceAll(slide, "\t", tabSpaces)
-	slide += m.VirtualText
-	if err != nil {
-		slide = fmt.Sprintf("Error: Could not render markdown! (%v)", err)
+	var slide string
+	if m.Overview.Active {
+		slide = m.Overview.Render(m.Slides, m.viewport.Width, m.viewport.Height)
+	} else {
+		r, _ := glamour.NewTermRenderer(m.Theme, glamour.WithWordWrap(m.viewport.Width))
+		slide = m.Slides[m.Page]
+		slide = code.HideComments(slide)
+		slide, _ = r.Render(slide)
+		slide = strings.ReplaceAll(slide, "\t", tabSpaces)
+		slide += m.VirtualText
 	}
 	slide = styles.Slide.Render(slide)
 

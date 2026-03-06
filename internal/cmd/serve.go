@@ -53,6 +53,7 @@ var ServeCmd = &coral.Command{
 			Date:     time.Now().Format("2006-01-02"),
 			FileName: fileName,
 			Search:   navigation.NewSearch(),
+			Overview: navigation.NewOverview(),
 		}
 		err = presentation.Load()
 		if err != nil {
